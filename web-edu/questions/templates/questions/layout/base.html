@@ -11,7 +11,8 @@
     <link rel="stylesheet" href="{% static 'questions/css/bootstrap.min.css' %}">
     <link rel="stylesheet" href="{% static 'questions/css/style.css' %}">
 </head>
-<body class="d-flex flex-column min-vh-100">
+<body class="d-flex flex-column min-vh-100"
+      data-authenticated="{% if user.is_authenticated %}1{% else %}0{% endif %}">
 
     <!-- ================= Шапка ================= -->
     <header class="site-header">
@@ -21,9 +22,16 @@
                 <span class="brand-text">AskMe</span>
             </a>
 
-            <form class="header-search" action="{% url 'index' %}" method="get" role="search">
-                <input type="search" name="q" placeholder="Найди свой вопрос…" aria-label="Поиск по вопросам">
+            <form class="header-search" action="{% url 'search' %}" method="get" role="search"
+                  data-suggest-url="{% url 'search_suggestions' %}">
+                <input type="search" name="q" id="search-input"
+                       value="{{ request.GET.q|default:'' }}"
+                       placeholder="Найди свой вопрос…" aria-label="Поиск по вопросам"
+                       autocomplete="off" aria-autocomplete="list"
+                       aria-controls="search-suggestions" aria-expanded="false">
                 <button type="submit">Найти</button>
+                {# выпадающий список подсказок заполняется через AJAX #}
+                <ul class="search-suggestions" id="search-suggestions" role="listbox" hidden></ul>
             </form>
 
             <div class="header-actions">
@@ -124,5 +132,6 @@
 
     <script src="{% static 'questions/js/bootstrap.min.js' %}"></script>
     <script src="{% static 'questions/js/main.js' %}"></script>
+    {% block extra_scripts %}{% endblock %}
 </body>
 </html>

@@ -1,11 +1,14 @@
-"""Вьюхи страниц проекта AskMe (ДЗ3–4).
+"""Вьюхи страниц проекта AskMe (ДЗ3–5).
 
 Правило ТЗ: во вьюхах нет бизнес-логики.
 
   * какие бывают вопросы (новые / лучшие / по тегу) — QuestionManager в models.py;
   * полный путь к вопросу и к ответу — get_absolute_url() моделей;
   * валидация и сохранение форм — в forms.py;
-  * данные для правой колонки — контекст-процессор questions.context_processors;
+  * данные для правой колонки берутся ИЗ КЕША redis: контекст-процессор
+    questions.context_processors.sidebar → questions.sidebar.get_popular_tags()
+    и get_best_members(); если кеша нет, они читают БД и обновляют кеш,
+    а по расписанию их пересчитывают celery-таски (questions/tasks.py);
   * пагинация — отдельная функция paginate() ниже.
 
 Поэтому каждая вьюха занимает 4–6 строк.
@@ -16,8 +19,10 @@ from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
+from . import centrifugo
 from .forms import AnswerForm, QuestionForm
 from .models import Answer, AnswerLike, Question, QuestionLike, Tag
+from .tasks import publish_new_answer, send_new_answer_email
 
 PER_PAGE = 5
 ANSWERS_PER_PAGE = Answer.PAGE_SIZE
@@ -90,6 +95,18 @@ def hot(request):
     })
 
 
+def search(request):
+    """Страница результатов полнотекстового поиска (ТЗ 7 ДЗ5)."""
+    query = (request.GET.get('q') or '').strip()
+    page_obj = paginate(Question.objects.search(query), request)
+    return render(request, 'questions/search.html', {
+        'query': query,
+        'questions': page_obj.object_list,
+        'page_obj': page_obj,
+        'user_votes': QuestionLike.objects.votes_of(request.user, page_obj.object_list),
+    })
+
+
 def tag(request, tag_name):
     """Список вопросов по тегу. Несуществующий тег — 404."""
     tag_obj = get_object_or_404(Tag, name__iexact=tag_name)
@@ -119,6 +136,9 @@ def _question_context(request, question, answer_form=None):
         'is_question_author': (
             request.user.is_authenticated and question.author_id == request.user.pk
         ),
+        # real-time: канал вопроса и connection-токен для centrifugo
+        'centrifugo_channel': centrifugo.question_channel(question.pk),
+        'centrifugo_token': centrifugo.connection_token(request.user),
     }
 
 
@@ -136,6 +156,9 @@ def answer_create(request, question_id):
     form = AnswerForm(request.POST, question=question, author=request.user)
     if form.is_valid():
         answer = form.save()
+        # тяжёлую работу делаем в фоне: письмо автору и рассылка в centrifugo
+        publish_new_answer.delay(answer.pk)
+        send_new_answer_email.delay(answer.pk)
         return redirect(answer.get_absolute_url())
     return render(request, 'questions/question.html', _question_context(request, question, form))
 

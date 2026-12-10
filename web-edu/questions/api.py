@@ -13,9 +13,13 @@ from functools import wraps
 from django.conf import settings
 from django.http import JsonResponse
 from django.views.csrf import csrf_failure as default_csrf_failure
+from django.views.decorators.http import require_GET
 
 from .forms import CorrectAnswerForm, VoteForm
 from .models import Answer, AnswerLike, Question, QuestionLike
+
+SUGGESTIONS_LIMIT = 8
+SUGGESTIONS_MIN_LENGTH = 2
 
 
 # ---------------------------------------------------------------------------
@@ -177,4 +181,34 @@ def mark_correct_answer(request):
         'answer_id': answer.pk,
         'is_correct': answer.is_correct,
         'question_id': question.pk,
+    })
+
+
+# ---------------------------------------------------------------------------
+# Поисковые подсказки (ТЗ 7 ДЗ5)
+# ---------------------------------------------------------------------------
+
+@require_GET
+def search_suggestions(request):
+    """Выпадающий список подсказок под поисковой строкой.
+
+    Поиск идёт по полнотекстовому индексу (см. QuestionManager.search),
+    а не по LIKE. Клиент присылает запрос не на каждый символ, а с задержкой
+    (debounce) — см. static/questions/js/main.js.
+    """
+    query = (request.GET.get('q') or '').strip()
+    if len(query) < SUGGESTIONS_MIN_LENGTH:
+        return JsonResponse({'ok': True, 'results': []})
+
+    questions = Question.objects.search(query)[:SUGGESTIONS_LIMIT]
+    return JsonResponse({
+        'ok': True,
+        'results': [
+            {
+                'id': question.pk,
+                'title': question.title,
+                'url': question.get_absolute_url(),
+            }
+            for question in questions
+        ],
     })

@@ -1,10 +1,13 @@
-# AskMe — запуск приложения вместе с базой данных.
+# AskMe (ДЗ5) — приложение и вся инфраструктура.
 #
 #   cp .env.example .env.docker     # и подставить свои значения
 #   docker compose up --build
 #
-# Приложение: http://127.0.0.1:8001/
-# База:       localhost:5432
+# Приложение:   http://127.0.0.1:8001/
+# База:         localhost:5432
+# Redis:        localhost:6379
+# Centrifugo:   ws://127.0.0.1:8002/connection/websocket
+# Maildev UI:   http://127.0.0.1:1080/
 
 services:
   # ---------------------------------------------------------------- база
@@ -31,6 +34,24 @@ services:
     networks:
       - askme
 
+  # --------------------------------------------------------------- redis
+  # кеш django + брокер celery + расписание celerybeat (разные db)
+  redis:
+    image: redis:7-alpine
+    container_name: askme_redis
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - askme
+
   # ----------------------------------------------------------- приложение
   app:
     build: .
@@ -49,11 +70,76 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - askme
+
+  # ------------------------------------------------------- celery worker
+  # выполняет фоновые задачи: письма, рассылка в centrifugo, пересчёт кешей
+  celery:
+    build: .
+    container_name: askme_celery
+    command: celery -A app worker --loglevel=info
+    env_file:
+      - .env.docker
+    volumes:
+      - ./web-edu:/app
+      - media:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - askme
+
+  # --------------------------------------------------------- celery beat
+  # планировщик: запускает периодические задачи (расписание в redis / settings)
+  celerybeat:
+    build: .
+    container_name: askme_celerybeat
+    command: celery -A app beat --loglevel=info
+    env_file:
+      - .env.docker
+    volumes:
+      - ./web-edu:/app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - askme
+
+  # ---------------------------------------------------------- centrifugo
+  # websocket-сервер real-time сообщений
+  centrifugo:
+    image: centrifugo/centrifugo:v5
+    container_name: askme_centrifugo
+    command: centrifugo -c /centrifugo/config.json
+    volumes:
+      - ./centrifugo/config.json:/centrifugo/config.json:ro
+    ports:
+      # браузер подключается по ws://127.0.0.1:8002/connection/websocket
+      - "8002:8000"
+    networks:
+      - askme
+
+  # ------------------------------------------------------------- maildev
+  # локальный SMTP-сервер + веб-интерфейс для писем
+  maildev:
+    image: maildev/maildev:latest
+    container_name: askme_maildev
+    ports:
+      - "1080:1080"   # веб-интерфейс
+      - "1025:1025"   # SMTP
     networks:
       - askme
 
 volumes:
   pgdata:
+  redisdata:
   media:
   static:
 

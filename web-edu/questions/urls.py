@@ -14,6 +14,7 @@ urlpatterns = [
     path('', views.index, name='index'),
     path('hot/', views.hot, name='hot'),
     path('tag/<str:tag_name>/', views.tag, name='tag'),
+    path('search/', views.search, name='search'),
 
     # страница вопроса и добавление ответа
     path('question/<int:question_id>/', views.question_detail, name='question'),
@@ -26,4 +27,5 @@ urlpatterns = [
     path('ajax/question/vote/', api.vote_question, name='vote_question'),
     path('ajax/answer/vote/', api.vote_answer, name='vote_answer'),
     path('ajax/answer/correct/', api.mark_correct_answer, name='mark_correct_answer'),
+    path('ajax/search/', api.search_suggestions, name='search_suggestions'),
 ]

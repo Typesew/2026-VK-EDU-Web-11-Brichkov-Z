@@ -895,3 +895,59 @@ h1, h2, h3, h4, h5, h6 {
     border-color: var(--brand-orange);
     box-shadow: 0 0 0 3px rgba(244, 128, 36, 0.15);
 }
+
+/* ---------- Поисковые подсказки (ДЗ5) ---------- */
+
+.header-search {
+    position: relative;
+}
+
+.search-suggestions {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    z-index: 50;
+    margin: 0;
+    padding: 4px 0;
+    list-style: none;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.search-suggestion a {
+    display: block;
+    padding: 8px 12px;
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.35;
+}
+
+.search-suggestion a:hover,
+.search-suggestion a:focus {
+    background: #eef1f3;
+    color: var(--brand-blue);
+    text-decoration: none;
+}
+
+.search-summary {
+    color: var(--text-muted);
+    margin-bottom: 14px;
+}
+
+/* ---------- Real-time: только что пришедший ответ ---------- */
+
+.answer-card.is-fresh {
+    border-color: var(--brand-orange);
+    box-shadow: 0 0 0 3px rgba(244, 128, 36, 0.18);
+    animation: answer-flash 2s ease-in-out;
+}
+
+@keyframes answer-flash {
+    from { background-color: #fff4e8; }
+    to   { background-color: var(--card-bg); }
+}

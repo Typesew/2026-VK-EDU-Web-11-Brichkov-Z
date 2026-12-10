@@ -13,6 +13,7 @@
 import os
 from pathlib import Path
 
+from celery.schedules import crontab
 from dotenv import load_dotenv
 
 # hw_2/web-edu
@@ -55,6 +56,8 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    # нужен для полнотекстового поиска и GIN-индексов в PostgreSQL
+    'django.contrib.postgres',
     'questions.apps.QuestionsConfig',
     'core.apps.CoreConfig',
 ]
@@ -103,6 +106,8 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
                 # данные для правой колонки: популярные теги и лучшие пользователи
                 'questions.context_processors.sidebar',
+                # адрес websocket centrifugo для real-time
+                'questions.context_processors.frontend',
             ],
         },
     },
@@ -126,6 +131,95 @@ DATABASES = {
         'CONN_MAX_AGE': 60,
     }
 }
+
+
+
+
+# ---------------------------------------------------------------------------
+# Redis: кеш, брокер celery и расписание beat (ТЗ 3)
+# ---------------------------------------------------------------------------
+# Для кеша, брокера сообщений и расписания celerybeat используются РАЗНЫЕ
+# базы redis — иначе ключи разных подсистем перемешиваются.
+
+REDIS_HOST = os.environ.get('REDIS_HOST', '127.0.0.1')
+REDIS_PORT = os.environ.get('REDIS_PORT', '6379')
+REDIS_CACHE_DB = os.environ.get('REDIS_CACHE_DB', '0')
+REDIS_BROKER_DB = os.environ.get('REDIS_BROKER_DB', '1')
+REDIS_BEAT_DB = os.environ.get('REDIS_BEAT_DB', '2')
+
+CACHES = {
+    'default': {
+        'BACKEND': 'django_redis.cache.RedisCache',
+        'LOCATION': f'redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_CACHE_DB}',
+        'OPTIONS': {'CLIENT_CLASS': 'django_redis.client.DefaultClient'},
+        'TIMEOUT': 60 * 10,
+    }
+}
+
+
+# ---------------------------------------------------------------------------
+# Celery + celerybeat (ТЗ 3)
+# ---------------------------------------------------------------------------
+
+CELERY_BROKER_URL = f'redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_BROKER_DB}'
+CELERY_RESULT_BACKEND = f'redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_BEAT_DB}'
+CELERY_ACCEPT_CONTENT = ['json']
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_RESULT_SERIALIZER = 'json'
+CELERY_TIMEZONE = 'Europe/Moscow'
+
+# расписание периодических задач хранится в redis
+CELERY_BEAT_SCHEDULER = 'redbeat.RedBeatScheduler'
+CELERY_REDBEAT_REDIS_URL = f'redis://{REDIS_HOST}:{REDIS_PORT}/{REDIS_BEAT_DB}'
+CELERY_REDBEAT_LOCK_TIMEOUT = 60 * 5
+
+# как часто пересчитывать кеши правой колонки (ТЗ 4)
+CELERY_BEAT_SCHEDULE = {
+    'recalculate-popular-tags': {
+        'task': 'questions.tasks.recalculate_popular_tags',
+        'schedule': crontab(minute='*/10'),
+    },
+    'recalculate-best-members': {
+        'task': 'questions.tasks.recalculate_best_members',
+        'schedule': crontab(minute='*/15'),
+    },
+}
+
+
+# ---------------------------------------------------------------------------
+# Centrifugo: real-time сообщения о новых ответах (ТЗ 5)
+# ---------------------------------------------------------------------------
+
+CENTRIFUGO_API_URL = os.environ.get('CENTRIFUGO_API_URL', 'http://127.0.0.1:8002/api')
+CENTRIFUGO_WS_URL = os.environ.get('CENTRIFUGO_WS_URL', 'ws://127.0.0.1:8002/connection/websocket')
+CENTRIFUGO_API_KEY = os.environ.get('CENTRIFUGO_API_KEY', 'askme-api-key')
+CENTRIFUGO_TOKEN_SECRET = os.environ.get('CENTRIFUGO_TOKEN_SECRET', 'askme-token-secret')
+CENTRIFUGO_CHANNEL_PREFIX = os.environ.get('CENTRIFUGO_CHANNEL_PREFIX', 'questions')
+# сколько живёт connection-токен, секунд
+CENTRIFUGO_TOKEN_TTL = 60 * 60
+
+
+# ---------------------------------------------------------------------------
+# Email (ТЗ 6)
+# ---------------------------------------------------------------------------
+
+# В Django 6 настройки EMAIL_* заменены словарём MAILERS, задавать их
+# одновременно нельзя. Параметры SMTP берём из .env.
+MAILERS = {
+    'default': {
+        'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
+        'OPTIONS': {
+            'host': os.environ.get('EMAIL_HOST', '127.0.0.1'),
+            'port': int(os.environ.get('EMAIL_PORT', '1025')),
+            'username': os.environ.get('EMAIL_HOST_USER', ''),
+            'password': os.environ.get('EMAIL_HOST_PASSWORD', ''),
+            'use_tls': env_bool('EMAIL_USE_TLS', False),
+            'timeout': 10,
+        },
+    },
+}
+
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'askme@example.com')
 
 
 # ---------------------------------------------------------------------------
@@ -192,9 +286,4 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-# Email
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+

@@ -15,14 +15,21 @@
 import math
 import os
 import uuid
+from datetime import timedelta
 
 from django.conf import settings
+from django.contrib.postgres.indexes import GinIndex
+from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector
 from django.db import models
 from django.db.models import Count, F, Sum, Value
 from django.db.models.functions import Coalesce
 from django.templatetags.static import static
 from django.utils import timezone
 from django.urls import reverse
+
+
+# конфигурация полнотекстового поиска (русский словарь PostgreSQL)
+SEARCH_CONFIG = 'russian'
 
 
 def default_avatar():
@@ -80,10 +87,15 @@ class Profile(models.Model):
 # ---------------------------------------------------------------------------
 
 class TagManager(models.Manager):
-    def popular(self, limit=12):
-        """Теги, у которых больше всего вопросов, — для правой колонки."""
+    def popular(self, days=90, limit=10):
+        """Популярные теги: больше всего вопросов за последние `days` дней.
+
+        Используется в кеше правой колонки (ТЗ 4 ДЗ5): 10 тегов за 3 месяца.
+        """
+        since = timezone.now() - timedelta(days=days)
         return (
             self.get_queryset()
+            .filter(questions__created_at__gte=since, questions__is_active=True)
             .annotate(num_questions=Count('questions'))
             .order_by('-num_questions', 'name')[:limit]
         )
@@ -135,6 +147,27 @@ class QuestionManager(models.Manager):
         """«Лучшие» вопросы — по рейтингу, затем по дате."""
         return self.get_queryset().filter(is_active=True).order_by('-rating', '-created_at')
 
+    def search(self, query):
+        """Полнотекстовый поиск по заголовку и тексту вопроса (ТЗ 7 ДЗ5).
+
+        Используется `to_tsvector @@ plainto_tsquery`, а не LIKE/ILIKE:
+        запрос опирается на GIN-индекс question_search_idx.
+        """
+        query = (query or '').strip()
+        if not query:
+            return self.get_queryset().none()
+
+        vector = SearchVector('title', 'text', config=SEARCH_CONFIG)
+        search_query = SearchQuery(query, config=SEARCH_CONFIG)
+
+        return (
+            self.get_queryset()
+            .filter(is_active=True)
+            .annotate(search=vector, rank=SearchRank(vector, search_query))
+            .filter(search=search_query)
+            .order_by('-rank', '-created_at')
+        )
+
     def by_tag(self, tag_name):
         """Вопросы с указанным тегом."""
         return (
@@ -175,6 +208,13 @@ class Question(models.Model):
         ordering = ['-created_at']
         indexes = [
             models.Index(fields=['-rating', '-created_at'], name='question_hot_idx'),
+            # полнотекстовый GIN-индекс (ТЗ 7 ДЗ5). Тот же набор полей и та же
+            # конфигурация должны использоваться и в запросе — тогда PostgreSQL
+            # берёт индекс, а не сканирует таблицу.
+            GinIndex(
+                SearchVector('title', 'text', config=SEARCH_CONFIG),
+                name='question_search_idx',
+            ),
         ]
 
     def __str__(self):

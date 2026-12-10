@@ -168,4 +168,106 @@
             input.disabled = false;
         });
     });
+
+    /* ---------- Подсказки в поисковой строке (ТЗ 7 ДЗ5) ---------- */
+
+    (function initSearchSuggestions() {
+        var form = document.querySelector('.header-search[data-suggest-url]');
+        if (!form) {
+            return;
+        }
+
+        var input = form.querySelector('input[name="q"]');
+        var box = form.querySelector('.search-suggestions');
+        var suggestUrl = form.dataset.suggestUrl;
+        var MIN_LENGTH = 2;
+        var DELAY = 300;          // debounce: не шлём запрос на каждый символ
+        var timer = null;
+        var requestSeq = 0;
+
+        function hide() {
+            box.hidden = true;
+            box.innerHTML = '';
+            input.setAttribute('aria-expanded', 'false');
+        }
+
+        function render(results) {
+            if (!results.length) {
+                hide();
+                return;
+            }
+
+            box.innerHTML = '';
+            results.forEach(function (item, index) {
+                var li = document.createElement('li');
+                li.className = 'search-suggestion';
+                li.id = 'search-suggestion-' + index;
+                li.setAttribute('role', 'option');
+
+                var link = document.createElement('a');
+                link.href = item.url;
+                link.textContent = item.title;
+                li.appendChild(link);
+
+                // mousedown, чтобы клик сработал раньше blur
+                li.addEventListener('mousedown', function (event) {
+                    event.preventDefault();
+                    window.location.href = item.url;
+                });
+
+                box.appendChild(li);
+            });
+
+            box.hidden = false;
+            input.setAttribute('aria-expanded', 'true');
+        }
+
+        function fetchSuggestions(query) {
+            var seq = ++requestSeq;   // защита от гонки: применяем только последний ответ
+
+            fetch(suggestUrl + '?q=' + encodeURIComponent(query), {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            }).then(function (response) {
+                return response.ok ? response.json() : null;
+            }).then(function (payload) {
+                if (!payload || seq !== requestSeq) {
+                    return;
+                }
+                render(payload.results || []);
+            }).catch(function () {
+                hide();
+            });
+        }
+
+        input.addEventListener('input', function () {
+            var query = input.value.trim();
+            window.clearTimeout(timer);
+
+            if (query.length < MIN_LENGTH) {
+                hide();
+                return;
+            }
+            // запрос уходит только когда пользователь перестал печатать
+            timer = window.setTimeout(function () {
+                fetchSuggestions(query);
+            }, DELAY);
+        });
+
+        input.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') {
+                hide();
+            }
+        });
+
+        input.addEventListener('blur', function () {
+            window.setTimeout(hide, 150);
+        });
+
+        document.addEventListener('click', function (event) {
+            if (!form.contains(event.target)) {
+                hide();
+            }
+        });
+    })();
+
 })();
