@@ -1,0 +1,25 @@
+{% extends 'questions/layout/base.html' %}
+
+{% block title %}Задать вопрос — AskMe{% endblock %}
+
+{% block content %}
+<div class="col-12 col-lg-9">
+    <div class="content-heading">
+        <h1>Задать вопрос</h1>
+    </div>
+
+    <section class="form-card">
+        {% if form.errors %}
+            <div class="alert alert-danger form-alert" role="alert">
+                Не удалось опубликовать вопрос. Исправьте поля, отмеченные ниже.
+            </div>
+        {% endif %}
+
+        <form action="{% url 'ask' %}" method="post" novalidate>
+            {% csrf_token %}
+            {% include 'questions/partials/form_fields.html' with form=form %}
+            <button type="submit" class="btn btn-primary">Опубликовать вопрос</button>
+        </form>
+    </section>
+</div>
+{% endblock %}

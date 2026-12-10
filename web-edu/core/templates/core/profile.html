@@ -1,0 +1,35 @@
+{% extends 'questions/layout/base.html' %}
+{% load static %}
+
+{% block title %}Настройки профиля — AskMe{% endblock %}
+
+{% block content %}
+<div class="col-12 col-lg-9">
+    <div class="content-heading">
+        <h1>Настройки профиля</h1>
+    </div>
+
+    <section class="form-card">
+        <form action="{% url 'profile' %}" method="post"
+              enctype="multipart/form-data" novalidate>
+            {% csrf_token %}
+
+            <div class="profile-avatar-row">
+                <img class="avatar avatar--xl"
+                     src="{{ user.profile.avatar_url }}"
+                     alt="Текущий аватар {{ user.username }}">
+                <div class="flex-grow-1">
+                    <div class="form-text">
+                        Аватар хранится в каталоге media. Разрешены PNG, JPG, GIF и WEBP
+                        размером до 2 МБ.
+                    </div>
+                </div>
+            </div>
+
+            {% include 'questions/partials/form_fields.html' with form=form %}
+
+            <button type="submit" class="btn btn-primary">Сохранить</button>
+        </form>
+    </section>
+</div>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends 'questions/layout/base.html' %}
+
+{% block title %}Регистрация — AskMe{% endblock %}
+
+{% block content %}
+<div class="col-12">
+    <div class="content-heading content-heading--center">
+        <h1>Регистрация</h1>
+    </div>
+
+    <section class="form-card form-card--narrow">
+        <form action="{% url 'signup' %}" method="post" novalidate>
+            {% csrf_token %}
+            {% include 'questions/partials/form_fields.html' with form=form %}
+            <button type="submit" class="btn btn-primary w-100">Зарегистрироваться</button>
+        </form>
+
+        <p class="auth-form-links">
+            Уже есть аккаунт? <a href="{% url 'login' %}">Войдите</a>
+        </p>
+    </section>
+</div>
+{% endblock %}

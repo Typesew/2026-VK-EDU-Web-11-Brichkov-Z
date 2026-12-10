@@ -1,0 +1,25 @@
+{% load static %}
+{# Виджет голосования. Параметры include: target (вопрос/ответ), vote (±1/0), vote_url_name #}
+<div class="vote-widget{% if vote == 1 %} is-liked{% elif vote == -1 %} is-disliked{% endif %}"
+     data-vote-url="{% url vote_url_name %}"
+     data-id="{{ target.pk }}"
+     data-authenticated="{% if user.is_authenticated %}1{% else %}0{% endif %}">
+
+    <button type="button" class="vote-btn vote-like" data-vote="like"
+            aria-label="Нравится"
+            aria-pressed="{% if vote == 1 %}true{% else %}false{% endif %}"
+            {% if not user.is_authenticated %}disabled
+            title="Войдите, чтобы голосовать"{% endif %}>
+        <img src="{% static 'questions/img/like.png' %}" alt="">
+    </button>
+
+    <span class="vote-count" data-role="rating">{{ target.rating }}</span>
+
+    <button type="button" class="vote-btn vote-dislike" data-vote="dislike"
+            aria-label="Не нравится"
+            aria-pressed="{% if vote == -1 %}true{% else %}false{% endif %}"
+            {% if not user.is_authenticated %}disabled
+            title="Войдите, чтобы голосовать"{% endif %}>
+        <img src="{% static 'questions/img/dislike.png' %}" alt="">
+    </button>
+</div>

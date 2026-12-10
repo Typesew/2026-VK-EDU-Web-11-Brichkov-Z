@@ -1,0 +1,43 @@
+{% load static questions_extras %}
+{% comment %}
+Карточка вопроса. Одна и та же разметка для списка и для страницы вопроса.
+
+Параметры include:
+  question   — объект вопроса (обязателен);
+  user_votes — словарь голосов текущего пользователя {id: ±1};
+  full       — True на странице самого вопроса: заголовок без ссылки,
+               текст показывается целиком. По умолчанию False (режим списка).
+{% endcomment %}
+<article class="q-card{% if full %} q-card--full{% endif %}">
+    <img class="avatar avatar--lg"
+         src="{{ question.author.profile.avatar_url }}"
+         alt="Аватар {{ question.author.username }}">
+
+    <div class="q-card__body">
+        <h3 class="q-card__title">
+            {% if full %}
+                {{ question.title }}
+            {% else %}
+                <a href="{{ question.get_absolute_url }}">{{ question.title }}</a>
+            {% endif %}
+        </h3>
+
+        <div class="q-card__text">
+            {% if full %}{{ question.text }}{% else %}{{ question.text|truncatewords:40 }}{% endif %}
+        </div>
+
+        <div class="q-card__meta">
+            {% for tag in question.tags.all %}
+                <a href="{{ tag.get_absolute_url }}" class="tag">{{ tag.name }}</a>
+            {% endfor %}
+            <span class="dot">·</span>
+            <span>{{ question.answers_count }} ответов</span>
+            <span class="dot">·</span>
+            <span>{{ question.created_at|timesince }} назад</span>
+            <span class="dot">·</span>
+            <span>{{ question.author.username }}</span>
+        </div>
+    </div>
+
+    {% include 'questions/partials/vote_widget.html' with target=question vote=user_votes|vote_of:question.pk vote_url_name='vote_question' %}
+</article>
