@@ -1,22 +1,26 @@
-"""Вьюхи проекта AskMe (ДЗ3).
+"""Вьюхи страниц проекта AskMe (ДЗ3–4).
 
-Правило ТЗ 4 — во вьюхах нет бизнес-логики:
+Правило ТЗ: во вьюхах нет бизнес-логики.
 
   * какие бывают вопросы (новые / лучшие / по тегу) — QuestionManager в models.py;
-  * полный путь к вопросу — Question.get_absolute_url();
+  * полный путь к вопросу и к ответу — get_absolute_url() моделей;
+  * валидация и сохранение форм — в forms.py;
   * данные для правой колонки — контекст-процессор questions.context_processors;
   * пагинация — отдельная функция paginate() ниже.
 
 Поэтому каждая вьюха занимает 4–6 строк.
 """
 
+from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
 
-from .models import Question, Tag
+from .forms import AnswerForm, QuestionForm
+from .models import Answer, AnswerLike, Question, QuestionLike, Tag
 
 PER_PAGE = 5
-ANSWERS_PER_PAGE = 5
+ANSWERS_PER_PAGE = Answer.PAGE_SIZE
 
 
 # ---------------------------------------------------------------------------
@@ -72,6 +76,7 @@ def index(request):
     return render(request, 'questions/index.html', {
         'questions': page_obj.object_list,
         'page_obj': page_obj,
+        'user_votes': QuestionLike.objects.votes_of(request.user, page_obj.object_list),
     })
 
 
@@ -81,6 +86,7 @@ def hot(request):
     return render(request, 'questions/hot.html', {
         'questions': page_obj.object_list,
         'page_obj': page_obj,
+        'user_votes': QuestionLike.objects.votes_of(request.user, page_obj.object_list),
     })
 
 
@@ -92,41 +98,57 @@ def tag(request, tag_name):
         'tag': tag_obj,
         'questions': page_obj.object_list,
         'page_obj': page_obj,
+        'user_votes': QuestionLike.objects.votes_of(request.user, page_obj.object_list),
     })
 
 
 # ---------------------------------------------------------------------------
-# Страница вопроса
+# Страница вопроса и добавление ответа
 # ---------------------------------------------------------------------------
+
+def _question_context(request, question, answer_form=None):
+    """Общий контекст страницы вопроса: и для GET, и при ошибках формы ответа."""
+    answers_qs = question.answers.select_related('author', 'author__profile')
+    page_obj = paginate(answers_qs, request, per_page=ANSWERS_PER_PAGE)
+    return {
+        'question': question,
+        'answers': page_obj.object_list,
+        'page_obj': page_obj,
+        'answer_form': answer_form or AnswerForm(),
+        'user_votes': AnswerLike.objects.votes_of(request.user, page_obj.object_list),
+        'is_question_author': (
+            request.user.is_authenticated and question.author_id == request.user.pk
+        ),
+    }
+
 
 def question_detail(request, question_id):
     """Один вопрос и его ответы. Несуществующий id — 404."""
     question = get_object_or_404(Question, pk=question_id)
-    answers = question.answers.select_related('author', 'author__profile')
-    page_obj = paginate(answers, request, per_page=ANSWERS_PER_PAGE)
-    return render(request, 'questions/question.html', {
-        'question': question,
-        'answers': page_obj.object_list,
-        'page_obj': page_obj,
-    })
+    return render(request, 'questions/question.html', _question_context(request, question))
+
+
+@login_required
+@require_POST
+def answer_create(request, question_id):
+    """Добавление ответа (ТЗ 5): ModelForm, после сохранения — редирект с якорем."""
+    question = get_object_or_404(Question, pk=question_id)
+    form = AnswerForm(request.POST, question=question, author=request.user)
+    if form.is_valid():
+        answer = form.save()
+        return redirect(answer.get_absolute_url())
+    return render(request, 'questions/question.html', _question_context(request, question, form))
 
 
 # ---------------------------------------------------------------------------
-# Страницы-формы: на этом этапе сайт только читает данные (ДЗ3),
-# создание вопросов и авторизация появятся в ДЗ4.
+# Добавление вопроса
 # ---------------------------------------------------------------------------
 
+@login_required
 def ask(request):
-    return render(request, 'questions/ask.html')
-
-
-def login_view(request):
-    return render(request, 'questions/login.html')
-
-
-def signup(request):
-    return render(request, 'questions/signup.html')
-
-
-def profile(request):
-    return render(request, 'questions/profile.html')
+    """Форма «Задать вопрос» (ТЗ 5). После сохранения — страница вопроса."""
+    form = QuestionForm(request.POST or None, author=request.user)
+    if request.method == 'POST' and form.is_valid():
+        question = form.save()
+        return redirect(question.get_absolute_url())
+    return render(request, 'questions/ask.html', {'form': form})

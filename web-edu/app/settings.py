@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'questions.apps.QuestionsConfig',
+    'core.apps.CoreConfig',
 ]
 
 MIDDLEWARE = [
@@ -130,6 +131,14 @@ DATABASES = {
 # ---------------------------------------------------------------------------
 # Аутентификация
 # ---------------------------------------------------------------------------
+
+# куда Django отправляет неавторизованного пользователя
+LOGIN_URL = 'login'
+LOGIN_REDIRECT_URL = 'index'
+LOGOUT_REDIRECT_URL = 'index'
+
+# ошибку CSRF на AJAX-адресах отдаём JSON-ом (см. questions/api.py)
+CSRF_FAILURE_VIEW = 'questions.api.csrf_failure'
 
 AUTH_PASSWORD_VALIDATORS = [
     {

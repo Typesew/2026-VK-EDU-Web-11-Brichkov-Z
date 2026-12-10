@@ -1,13 +1,13 @@
 """Маршруты приложения questions.
 
-Каждый path() — это правило «адрес -> вьюха».
+Каждый path() — это правило «адрес → вьюха».
 name= нужен, чтобы в шаблонах писать {% url 'index' %} вместо
 жёстко прописанных путей — при смене адреса правится только этот файл.
 """
 
 from django.urls import path
 
-from . import views
+from . import api, views
 
 urlpatterns = [
     # списки вопросов
@@ -15,12 +15,15 @@ urlpatterns = [
     path('hot/', views.hot, name='hot'),
     path('tag/<str:tag_name>/', views.tag, name='tag'),
 
-    # страница одного вопроса: /question/5/
+    # страница вопроса и добавление ответа
     path('question/<int:question_id>/', views.question_detail, name='question'),
+    path('question/<int:question_id>/answer/', views.answer_create, name='answer_create'),
 
-    # формы и профиль
+    # форма добавления вопроса
     path('ask/', views.ask, name='ask'),
-    path('login/', views.login_view, name='login'),
-    path('signup/', views.signup, name='signup'),
-    path('profile/', views.profile, name='profile'),
+
+    # AJAX: лайки и отметка правильного ответа (ТЗ 8)
+    path('ajax/question/vote/', api.vote_question, name='vote_question'),
+    path('ajax/answer/vote/', api.vote_answer, name='vote_answer'),
+    path('ajax/answer/correct/', api.mark_correct_answer, name='mark_correct_answer'),
 ]

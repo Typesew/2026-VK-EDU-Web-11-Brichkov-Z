@@ -819,3 +819,79 @@ h1, h2, h3, h4, h5, h6 {
         font-size: 22px;
     }
 }
+
+/* ---------- Состояния авторизации и формы (ДЗ4) ---------- */
+
+/* кнопка, недоступная гостю: выглядит активной, но не работает и имеет подсказку */
+.btn.is-disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.logout-form {
+    display: inline-flex;
+    margin: 0;
+}
+
+.logout-form .btn-register {
+    padding: 8px 14px;
+}
+
+.flash-messages {
+    margin-bottom: 8px;
+}
+
+.flash-messages .form-alert {
+    margin-bottom: 12px;
+}
+
+/* текст-переключатель под формой входа и регистрации */
+.auth-form-links {
+    margin: 16px 0 0;
+    text-align: center;
+    font-size: 14px;
+    color: var(--text-muted);
+}
+
+/* заглушка формы, недоступной гостю */
+.disabled-block {
+    display: block;
+}
+
+.disabled-block .form-control:disabled,
+.disabled-block .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
+}
+
+.disabled-block .form-text {
+    margin: 8px 0 12px;
+}
+
+/* подсказка «правильный ответ» без чекбокса (для остальных пользователей) */
+.correct-badge.is-static {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: var(--green-bg);
+    color: var(--green);
+    font-weight: 600;
+}
+
+/* ссылки на ошибки формы под полем */
+.invalid-feedback.d-block {
+    display: block;
+}
+
+/* предпросмотр аватара в настройках профиля */
+.profile-avatar-row .avatar--xl {
+    border: 1px solid var(--border);
+}
+
+/* подсветка только что добавленного ответа (якорь) */
+.answer-card:target {
+    border-color: var(--brand-orange);
+    box-shadow: 0 0 0 3px rgba(244, 128, 36, 0.15);
+}

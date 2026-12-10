@@ -1,11 +1,12 @@
-{% load static %}
+{% load static questions_extras %}
 {% comment %}
 Карточка вопроса. Одна и та же разметка для списка и для страницы вопроса.
 
 Параметры include:
-  question — объект вопроса (обязателен);
-  full     — True на странице самого вопроса: заголовок без ссылки,
-             текст показывается целиком. По умолчанию False (режим списка).
+  question   — объект вопроса (обязателен);
+  user_votes — словарь голосов текущего пользователя {id: ±1};
+  full       — True на странице самого вопроса: заголовок без ссылки,
+               текст показывается целиком. По умолчанию False (режим списка).
 {% endcomment %}
 <article class="q-card{% if full %} q-card--full{% endif %}">
     <img class="avatar avatar--lg"
@@ -38,13 +39,5 @@
         </div>
     </div>
 
-    <div class="vote-widget" data-base="{{ question.rating }}">
-        <button type="button" class="vote-btn vote-like" aria-label="Нравится">
-            <img src="{% static 'questions/img/like.png' %}" alt="">
-        </button>
-        <span class="vote-count">{{ question.rating }}</span>
-        <button type="button" class="vote-btn vote-dislike" aria-label="Не нравится">
-            <img src="{% static 'questions/img/dislike.png' %}" alt="">
-        </button>
-    </div>
+    {% include 'questions/partials/vote_widget.html' with target=question vote=user_votes|vote_of:question.pk vote_url_name='vote_question' %}
 </article>

@@ -1,5 +1,5 @@
 {% extends 'questions/layout/base.html' %}
-{% load static %}
+{% load static questions_extras %}
 
 {% block title %}{{ question.title }} — AskMe{% endblock %}
 
@@ -12,7 +12,7 @@
 
     {# Та же карточка, что и в списке, но в полном режиме: #}
     {# заголовок без ссылки, текст целиком. Копипасты нет — один include. #}
-    {% include 'questions/partials/question.html' with question=question full=True %}
+    {% include 'questions/partials/question.html' with question=question user_votes=user_votes full=True %}
 
     <!-- Ответы -->
     <div class="content-heading">
@@ -21,16 +21,9 @@
 
     {% for answer in answers %}
         <article class="answer-card{% if answer.is_correct %} is-correct{% endif %}"
-                 data-group="q{{ question.id }}">
-            <div class="vote-widget" data-base="{{ answer.rating }}">
-                <button type="button" class="vote-btn vote-like" aria-label="Нравится">
-                    <img src="{% static 'questions/img/like.png' %}" alt="">
-                </button>
-                <span class="vote-count">{{ answer.rating }}</span>
-                <button type="button" class="vote-btn vote-dislike" aria-label="Не нравится">
-                    <img src="{% static 'questions/img/dislike.png' %}" alt="">
-                </button>
-            </div>
+                 id="answer-{{ answer.pk }}"
+                 data-answer-id="{{ answer.pk }}">
+            {% include 'questions/partials/vote_widget.html' with target=answer vote=user_votes|vote_of:answer.pk vote_url_name='vote_answer' %}
 
             <div class="answer-card__body">
                 <div class="answer-card__text">
@@ -44,10 +37,20 @@
                              alt="Аватар {{ answer.author.username }}">
                         {{ answer.author.username }} · {{ answer.created_at|timesince }} назад
                     </span>
-                    <label class="correct-toggle">
-                        <input type="checkbox" class="correct-input" {% if answer.is_correct %}checked{% endif %}>
-                        <span class="correct-badge"><span class="check">✓</span> Правильный ответ</span>
-                    </label>
+
+                    {% if is_question_author %}
+                        {# ТЗ 8.2: выбор правильного ответа виден только автору вопроса #}
+                        <label class="correct-toggle" title="Отметить ответ правильным">
+                            <input type="checkbox" class="correct-input"
+                                   data-correct-url="{% url 'mark_correct_answer' %}"
+                                   data-question-id="{{ question.pk }}"
+                                   data-answer-id="{{ answer.pk }}"
+                                   {% if answer.is_correct %}checked{% endif %}>
+                            <span class="correct-badge"><span class="check">✓</span> Правильный ответ</span>
+                        </label>
+                    {% elif answer.is_correct %}
+                        <span class="correct-badge is-static"><span class="check">✓</span> Правильный ответ</span>
+                    {% endif %}
                 </div>
             </div>
         </article>
@@ -57,10 +60,29 @@
 
     {% include 'questions/partials/pagination.html' %}
 
-    <!-- Форма ответа: появится в следующем домашнем задании -->
-    <section class="form-card">
+    <!-- Форма ответа -->
+    <section class="form-card" id="answer-form">
         <h2>Ваш ответ</h2>
-        <p class="text-muted">Добавление ответов появится в следующем домашнем задании.</p>
+
+        {% if user.is_authenticated %}
+            <form action="{% url 'answer_create' question.pk %}" method="post" novalidate>
+                {% csrf_token %}
+                {% include 'questions/partials/form_fields.html' with form=answer_form %}
+                <button type="submit" class="btn btn-primary">Отправить ответ</button>
+            </form>
+        {% else %}
+            {# ТЗ 6.3: гостю форма недоступна, есть понятная подсказка #}
+            <div class="disabled-block" title="Войдите, чтобы ответить на вопрос">
+                <textarea class="form-control" rows="5" disabled
+                          placeholder="Войдите, чтобы ответить на вопрос"></textarea>
+                <div class="form-text">
+                    <a href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}">Войдите</a>,
+                    чтобы ответить на вопрос.
+                </div>
+                <button type="button" class="btn btn-primary" disabled
+                        title="Войдите, чтобы ответить на вопрос">Отправить ответ</button>
+            </div>
+        {% endif %}
     </section>
 </div>
 {% endblock %}

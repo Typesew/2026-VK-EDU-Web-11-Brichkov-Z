@@ -12,6 +12,10 @@
 дополнительные поля лежат в Profile (связь один к одному).
 """
 
+import math
+import os
+import uuid
+
 from django.conf import settings
 from django.db import models
 from django.db.models import Count, F, Sum, Value
@@ -24,6 +28,17 @@ from django.urls import reverse
 def default_avatar():
     """Картинка-заглушка для пользователей без загруженного аватара."""
     return static('questions/img/avatar-ip.svg')
+
+
+def avatar_upload_to(instance, filename):
+    """Уникальное имя файла аватара.
+
+    Имя из формы не используется: иначе путь к картинке можно было бы
+    угадать (перебрать) и подставить чужой файл. Расширение сохраняем,
+    чтобы браузер и сервер понимали тип файла.
+    """
+    extension = os.path.splitext(filename)[1].lower()
+    return f'avatars/{uuid.uuid4().hex}{extension}'
 
 
 # ---------------------------------------------------------------------------
@@ -39,7 +54,7 @@ class Profile(models.Model):
         related_name='profile',
         verbose_name='пользователь',
     )
-    avatar = models.ImageField('аватар', upload_to='avatars/', blank=True)
+    avatar = models.ImageField('аватар', upload_to=avatar_upload_to, blank=True)
     bio = models.TextField('о себе', blank=True)
 
     class Meta:
@@ -182,6 +197,9 @@ class Question(models.Model):
 # ---------------------------------------------------------------------------
 
 class Answer(models.Model):
+    # сколько ответов показываем на одной странице
+    PAGE_SIZE = 5
+
     question = models.ForeignKey(
         Question,
         on_delete=models.CASCADE,
@@ -228,10 +246,58 @@ class Answer(models.Model):
         self.rating = total
         return total
 
+    def get_page_number(self, per_page=None):
+        """На какой странице списка ответов окажется этот ответ."""
+        per_page = per_page or self.PAGE_SIZE
+        ordered_ids = list(
+            Answer.objects
+            .filter(question_id=self.question_id)
+            .order_by(*self._meta.ordering)
+            .values_list('pk', flat=True)
+        )
+        try:
+            position = ordered_ids.index(self.pk) + 1
+        except ValueError:
+            position = 1
+        return math.ceil(position / per_page)
+
+    def get_absolute_url(self):
+        """Ссылка на страницу ответов с якорем на этот ответ (ТЗ 5)."""
+        page = self.get_page_number()
+        return f'{self.question.get_absolute_url()}?page={page}#answer-{self.pk}'
+
 
 # ---------------------------------------------------------------------------
 # Лайки
 # ---------------------------------------------------------------------------
+
+class QuestionLikeManager(models.Manager):
+    def votes_of(self, user, questions):
+        """Голоса пользователя за переданные вопросы: {question_id: ±1}.
+
+        Один запрос на страницу — чтобы показать уже поставленные оценки
+        и не получить N+1 на каждой карточке.
+        """
+        if not getattr(user, 'is_authenticated', False):
+            return {}
+        ids = [question.pk for question in questions]
+        return dict(
+            self.filter(user=user, question_id__in=ids)
+            .values_list('question_id', 'value')
+        )
+
+
+class AnswerLikeManager(models.Manager):
+    def votes_of(self, user, answers):
+        """Голоса пользователя за переданные ответы: {answer_id: ±1}."""
+        if not getattr(user, 'is_authenticated', False):
+            return {}
+        ids = [answer.pk for answer in answers]
+        return dict(
+            self.filter(user=user, answer_id__in=ids)
+            .values_list('answer_id', 'value')
+        )
+
 
 class QuestionLike(models.Model):
     """Лайк/дизлайк вопроса.
@@ -254,6 +320,8 @@ class QuestionLike(models.Model):
     )
     value = models.SmallIntegerField('оценка', default=1)
     created_at = models.DateTimeField('создан', default=timezone.now, db_index=True)
+
+    objects = QuestionLikeManager()
 
     class Meta:
         verbose_name = 'лайк вопроса'
@@ -294,6 +362,8 @@ class AnswerLike(models.Model):
     )
     value = models.SmallIntegerField('оценка', default=1)
     created_at = models.DateTimeField('создан', default=timezone.now, db_index=True)
+
+    objects = AnswerLikeManager()
 
     class Meta:
         verbose_name = 'лайк ответа'

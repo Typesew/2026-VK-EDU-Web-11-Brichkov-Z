@@ -7,7 +7,9 @@ from django.urls import include, path
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    # все адреса приложения questions лежат в questions/urls.py
+    # авторизация и профиль живут в отдельном приложении core (ТЗ 4.2)
+    path('', include('core.urls')),
+    # остальные страницы — приложение questions
     path('', include('questions.urls')),
 ]
 
