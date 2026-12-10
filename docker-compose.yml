@@ -1,147 +1,68 @@
-# AskMe (ДЗ5) — приложение и вся инфраструктура.
+# AskMe (ДЗ6) — gunicorn + nginx + инфраструктура приложения.
 #
-#   cp .env.example .env.docker     # и подставить свои значения
-#   docker compose up --build
+#   docker compose up -d --build
 #
-# Приложение:   http://127.0.0.1:8001/
-# База:         localhost:5432
-# Redis:        localhost:6379
-# Centrifugo:   ws://127.0.0.1:8002/connection/websocket
-# Maildev UI:   http://127.0.0.1:1080/
+# nginx:        http://localhost/            (статика, uploads, прокси в gunicorn)
+# gunicorn:     http://localhost:8080/       (django напрямую)
+# wsgi-демо:    http://localhost:8081/       (простой WSGI-скрипт без django)
 
 services:
-  # ---------------------------------------------------------------- база
   db:
     image: postgres:16-alpine
-    container_name: askme_db
-    # postgres сам читает POSTGRES_DB / POSTGRES_USER / POSTGRES_PASSWORD
-    # из переменных окружения
-    env_file:
-      - .env.docker
-    volumes:
-      # данные БД живут в именованном volume и не пропадают
-      # при пересоздании контейнеров
-      - pgdata:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
+    env_file: [.env.docker]
+    volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
-      # без healthcheck приложение может стартовать раньше,
-      # чем PostgreSQL начнёт принимать подключения
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 5s
       retries: 10
-    networks:
-      - askme
+    networks: [askme]
 
-  # --------------------------------------------------------------- redis
-  # кеш django + брокер celery + расписание celerybeat (разные db)
   redis:
     image: redis:7-alpine
-    container_name: askme_redis
-    command: ["redis-server", "--appendonly", "yes"]
-    volumes:
-      - redisdata:/data
-    ports:
-      - "6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 10
-    networks:
-      - askme
+    networks: [askme]
 
-  # ----------------------------------------------------------- приложение
+  # django под gunicorn (2 воркера, конфиг gunicorn/gunicorn.conf.py)
   app:
     build: .
-    container_name: askme_app
-    env_file:
-      - .env.docker
-    ports:
-      - "8001:8001"
-    volumes:
-      # код проекта с хоста: правки в файлах сразу видны в контейнере
-      - ./web-edu:/app
-      # загруженные пользователями файлы
-      - media:/app/media
-      # собранная статика (collectstatic)
-      - static:/app/static
+    env_file: [.env.docker]
+    command: >
+      sh -c "python manage.py collectstatic --noinput &&
+             python manage.py migrate --noinput &&
+             gunicorn -c /srv/askme/gunicorn/gunicorn.conf.py"
+    volumes: ["./:/srv/askme"]
+    ports: ["8080:8080"]
     depends_on:
-      db:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    networks:
-      - askme
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    networks: [askme]
 
-  # ------------------------------------------------------- celery worker
-  # выполняет фоновые задачи: письма, рассылка в centrifugo, пересчёт кешей
-  celery:
+  # простой WSGI-скрипт без django (gunicorn/wsgi_demo.conf.py)
+  wsgi-demo:
     build: .
-    container_name: askme_celery
-    command: celery -A app worker --loglevel=info
-    env_file:
-      - .env.docker
-    volumes:
-      - ./web-edu:/app
-      - media:/app/media
-    depends_on:
-      db:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    networks:
-      - askme
+    command: gunicorn -c /srv/askme/gunicorn/wsgi_demo.conf.py
+    volumes: ["./:/srv/askme"]
+    ports: ["8081:8081"]
+    networks: [askme]
 
-  # --------------------------------------------------------- celery beat
-  # планировщик: запускает периодические задачи (расписание в redis / settings)
-  celerybeat:
-    build: .
-    container_name: askme_celerybeat
-    command: celery -A app beat --loglevel=info
-    env_file:
-      - .env.docker
+  # nginx: статика, /uploads/, gzip, проксирование и proxy_cache
+  nginx:
+    image: nginx:1.27-alpine
     volumes:
-      - ./web-edu:/app
-    depends_on:
-      db:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    networks:
-      - askme
-
-  # ---------------------------------------------------------- centrifugo
-  # websocket-сервер real-time сообщений
-  centrifugo:
-    image: centrifugo/centrifugo:v5
-    container_name: askme_centrifugo
-    command: centrifugo -c /centrifugo/config.json
-    volumes:
-      - ./centrifugo/config.json:/centrifugo/config.json:ro
-    ports:
-      # браузер подключается по ws://127.0.0.1:8002/connection/websocket
-      - "8002:8000"
-    networks:
-      - askme
-
-  # ------------------------------------------------------------- maildev
-  # локальный SMTP-сервер + веб-интерфейс для писем
-  maildev:
-    image: maildev/maildev:latest
-    container_name: askme_maildev
-    ports:
-      - "1080:1080"   # веб-интерфейс
-      - "1025:1025"   # SMTP
-    networks:
-      - askme
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./static:/srv/askme/static:ro
+      - ./uploads:/srv/askme/uploads:ro
+    ports: ["80:80"]
+    depends_on: [app]
+    networks: [askme]
 
 volumes:
   pgdata:
-  redisdata:
-  media:
-  static:
 
 networks:
   askme:

@@ -269,8 +269,10 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
-# куда collectstatic собирает статику
-STATIC_ROOT = BASE_DIR / 'static'
+# куда collectstatic собирает статику.
+# В ДЗ6 эту директорию отдаёт nginx (ask_pupkin/static), поэтому она лежит
+# рядом с проектом, а не внутри web-edu.
+STATIC_ROOT = BASE_DIR.parent / 'static'
 
 # Исходная статика приложения questions/static/ находится автоматически
 # (app directories finder), отдельный STATICFILES_DIRS не нужен.

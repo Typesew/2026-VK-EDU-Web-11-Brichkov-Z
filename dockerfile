@@ -1,21 +1,12 @@
-# AskMe — образ приложения
+# AskMe (ДЗ6) — образ для gunicorn
 FROM python:3.12-slim
 
-WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 
-# uv — быстрый установщик пакетов
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+WORKDIR /srv/askme/web-edu
 
-# зависимости ставим отдельным слоем, чтобы кэш не сбрасывался
-# при изменении кода
-COPY requirements.txt .
-RUN uv pip install --no-cache-dir --system -r requirements.txt
+COPY requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.txt
 
-# код проекта (при запуске через compose перекрывается volume'ом ./web-edu)
-COPY web-edu .
-
-EXPOSE 8001
-
-# миграции применяются при старте, затем поднимается dev-сервер;
-# БД при этом уже готова — за это отвечает healthcheck сервиса db
-CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py runserver 0.0.0.0:8001"]
+# код монтируется томом в docker-compose, поэтому COPY здесь не нужен
+CMD ["gunicorn", "-c", "/srv/askme/gunicorn/gunicorn.conf.py"]
