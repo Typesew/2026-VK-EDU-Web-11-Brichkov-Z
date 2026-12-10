@@ -3,27 +3,42 @@
 Учебный проект курса VK Education: клон Stack Overflow (вопросы, ответы,
 теги, лайки, пользователи).
 
-## ДЗ 1 — статическая вёрстка
+## ДЗ 2 — Django: view, URL, шаблоны, пагинация
 
-Статическая «рыба» сайта: чистый HTML/CSS без бэкенда. Bootstrap 5 лежит
-локально в репозитории (не подключается с CDN).
+Вёрстка перенесена в шаблоны Django, данные пока — заглушки в
+`web-edu/questions/data.py` (в следующем ДЗ заменяются базой данных).
 
 ```
-public/
-├── base.html        — каркас страницы (header, main, sidebar, footer)
-├── index.html       — список вопросов (карточки, лайки, пагинация)
-├── question.html    — вопрос + ответы + виджет правильного ответа + форма ответа
-├── ask.html         — форма «Задать вопрос»
-├── login.html       — форма входа
-├── signup.html      — форма регистрации
-├── profile.html     — настройки профиля (аватар, email, ник)
-└── static/
-    ├── css/         — bootstrap.css + style.css
-    ├── js/          — bootstrap.bundle.js + main.js
-    └── img/         — аватарки, favicon, иконки лайков
+web-edu/
+├── manage.py
+├── app/            — настройки проекта (settings.py, urls.py, wsgi.py)
+└── questions/      — приложение «вопросы»
+    ├── urls.py     — именованные маршруты
+    ├── views.py    — вьюхи + общая функция пагинации paginate()
+    ├── data.py     — данные-заглушки
+    └── templates/questions/ — base.html, партиалы (extends/include)
 ```
 
-Открыть вёрстку: браузером файл `public/index.html`.
+Маршруты: `/` (новые), `/hot/` (популярные), `/tag/<тег>/`, `/question/<id>/`,
+`/ask/`, `/login/`, `/signup/`, `/profile/`. В шаблонах нет хардкода:
+ссылки — тегом `{% url %}`, статика — `{% static %}`.
 
-Страницы свёрстаны адаптивно (ширины 1200 / 768 / 375 px): шапка не
-ломается, колонки складываются, горизонтального скролла нет.
+Пагинация: `paginate(objects_list, request, per_page)` — общая функция,
+некорректные `?page=` (abc, 0, 999999) приводятся к первой странице,
+пагинатор рисует «окно» вокруг текущей (`get_elided_page_range`).
+
+## Запуск
+
+Локально:
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cd web-edu && python manage.py runserver
+```
+
+В Docker:
+
+```bash
+docker compose up --build        # http://localhost:8001
+```

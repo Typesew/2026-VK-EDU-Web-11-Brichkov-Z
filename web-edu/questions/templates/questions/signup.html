@@ -1,0 +1,56 @@
+{% extends 'questions/layout/base.html' %}
+
+{% block title %}Регистрация — AskMe{% endblock %}
+
+{% block content %}
+<div class="col-12">
+    <div class="content-heading content-heading--center">
+        <h1>Регистрация</h1>
+    </div>
+
+    <section class="form-card form-card--narrow">
+        <form action="{% url 'signup' %}" method="post" enctype="multipart/form-data" novalidate>
+            {% csrf_token %}
+
+            <div class="mb-3">
+                <label class="form-label" for="signup-email">Email</label>
+                <input type="email" class="form-control" id="signup-email" name="email"
+                       placeholder="you@example.com" autocomplete="email" required>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="signup-nick">Никнейм</label>
+                <input type="text" class="form-control" id="signup-nick" name="nickname"
+                       minlength="3" maxlength="30" placeholder="Ваш ник" autocomplete="username" required>
+                <div class="form-text">От 3 до 30 символов: буквы, цифры, дефис и подчёркивание.</div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="signup-avatar">Аватар</label>
+                <input type="file" class="form-control" id="signup-avatar" name="avatar"
+                       accept="image/*">
+                <div class="form-text">PNG, JPG или SVG. Рекомендуемый размер — 256×256 пикселей.</div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="signup-password">Пароль</label>
+                <input type="password" class="form-control" id="signup-password" name="password"
+                       minlength="8" placeholder="Минимум 8 символов" autocomplete="new-password" required>
+                <div class="form-text">Не используйте простые пароли. Можно добавить цифры и символы.</div>
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label" for="signup-password2">Повторите пароль</label>
+                <input type="password" class="form-control" id="signup-password2" name="password2"
+                       minlength="8" placeholder="Ещё раз тот же пароль" autocomplete="new-password" required>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100">Зарегистрироваться</button>
+        </form>
+
+        <p class="form-switch">
+            Уже есть аккаунт? <a href="{% url 'login' %}">Войдите</a>
+        </p>
+    </section>
+</div>
+{% endblock %}
