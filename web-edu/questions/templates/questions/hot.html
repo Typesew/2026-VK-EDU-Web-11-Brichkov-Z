@@ -12,7 +12,7 @@
     {% for question in questions %}
         {% include 'questions/partials/question.html' with question=question %}
     {% empty %}
-        <p>Пока нет ни одного вопроса.</p>
+        <div class="empty-state">Пока нет ни одного вопроса.</div>
     {% endfor %}
 
     {% include 'questions/partials/pagination.html' %}

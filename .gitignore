@@ -36,11 +36,11 @@ db.sqlite3
 # собранная статика: результат `python manage.py collectstatic`
 # ВАЖНО: это только каталог сборки, исходная статика приложения
 # (questions/static, hw_1/public/static) не скрывается.
-/hw_2/web-edu/staticfiles/
-/hw_2/web-edu/static/
+/hw_*/web-edu/staticfiles/
+/hw_*/web-edu/static/
 
 # загруженные пользователями файлы (аватарки и т.п.)
-/hw_2/web-edu/media/
+/hw_*/web-edu/media/
 media/
 
 # секреты и локальная конфигурация

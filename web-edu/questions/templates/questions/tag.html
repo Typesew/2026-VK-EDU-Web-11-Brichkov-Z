@@ -1,18 +1,18 @@
 {% extends 'questions/layout/base.html' %}
 
-{% block title %}Вопросы по тегу {{ tag_name }} — AskMe{% endblock %}
+{% block title %}Вопросы по тегу {{ tag.name }} — AskMe{% endblock %}
 
 {% block content %}
 <div class="col-12 col-lg-9">
     <div class="content-heading">
-        <h1>Вопросы по тегу «{{ tag_name }}»</h1>
+        <h1>Вопросы по тегу «{{ tag.name }}»</h1>
         <a href="{% url 'index' %}">Все вопросы</a>
     </div>
 
     {% for question in questions %}
         {% include 'questions/partials/question.html' with question=question %}
     {% empty %}
-        <p>Вопросов с таким тегом пока нет.</p>
+        <div class="empty-state">Пока нет ни одного вопроса с этим тегом.</div>
     {% endfor %}
 
     {% include 'questions/partials/pagination.html' %}

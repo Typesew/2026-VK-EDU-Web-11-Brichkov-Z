@@ -60,7 +60,9 @@
                     <h2>Популярные теги</h2>
                     <div class="tags-cloud">
                         {% for tag in popular_tags %}
-                            <a href="{% url 'tag' tag %}" class="tag">{{ tag }}</a>
+                            <a href="{{ tag.get_absolute_url }}" class="tag">{{ tag.name }}</a>
+                        {% empty %}
+                            <span class="text-muted">Пока нет ни одного тега.</span>
                         {% endfor %}
                     </div>
                 </section>
@@ -69,12 +71,15 @@
                     <h2>Лучшие пользователи</h2>
                     {% for member in best_members %}
                         <div class="best-member">
-                            <img class="avatar" src="{% static member.avatar %}" alt="Аватар {{ member.name }}">
+                            <img class="avatar" src="{{ member.profile.avatar_url }}"
+                                 alt="Аватар {{ member.username }}">
                             <div class="best-member__info">
-                                <span class="best-member__name">{{ member.name }}</span>
-                                <span class="best-member__rep">рейтинг {{ member.reputation }}</span>
+                                <span class="best-member__name">{{ member.username }}</span>
+                                <span class="best-member__rep">рейтинг {{ member.reputation|default:0 }}</span>
                             </div>
                         </div>
+                    {% empty %}
+                        <span class="text-muted">Пока нет ни одного пользователя.</span>
                     {% endfor %}
                 </section>
             </aside>

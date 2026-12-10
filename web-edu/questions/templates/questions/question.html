@@ -16,16 +16,17 @@
 
     <!-- Ответы -->
     <div class="content-heading">
-        <h2>{{ answers_total }} ответов</h2>
+        <h2>{{ question.answers_count }} ответов</h2>
     </div>
 
     {% for answer in answers %}
-        <article class="answer-card{% if answer.is_correct %} is-correct{% endif %}" data-group="q{{ question.id }}">
-            <div class="vote-widget" data-base="{{ answer.votes }}">
+        <article class="answer-card{% if answer.is_correct %} is-correct{% endif %}"
+                 data-group="q{{ question.id }}">
+            <div class="vote-widget" data-base="{{ answer.rating }}">
                 <button type="button" class="vote-btn vote-like" aria-label="Нравится">
                     <img src="{% static 'questions/img/like.png' %}" alt="">
                 </button>
-                <span class="vote-count">{{ answer.votes }}</span>
+                <span class="vote-count">{{ answer.rating }}</span>
                 <button type="button" class="vote-btn vote-dislike" aria-label="Не нравится">
                     <img src="{% static 'questions/img/dislike.png' %}" alt="">
                 </button>
@@ -37,7 +38,12 @@
                 </div>
 
                 <div class="answer-card__footer">
-                    <span>{{ answer.author.name }} · {{ answer.created }}</span>
+                    <span class="answer-author">
+                        <img class="avatar avatar--xs"
+                             src="{{ answer.author.profile.avatar_url }}"
+                             alt="Аватар {{ answer.author.username }}">
+                        {{ answer.author.username }} · {{ answer.created_at|timesince }} назад
+                    </span>
                     <label class="correct-toggle">
                         <input type="checkbox" class="correct-input" {% if answer.is_correct %}checked{% endif %}>
                         <span class="correct-badge"><span class="check">✓</span> Правильный ответ</span>
@@ -46,24 +52,15 @@
             </div>
         </article>
     {% empty %}
-        <p>Пока нет ни одного ответа к этому вопросу.</p>
+        <div class="empty-state">Пока нет ни одного ответа к этому вопросу.</div>
     {% endfor %}
 
     {% include 'questions/partials/pagination.html' %}
 
-    <!-- Форма ответа -->
+    <!-- Форма ответа: появится в следующем домашнем задании -->
     <section class="form-card">
         <h2>Ваш ответ</h2>
-        <form action="{% url 'question' question.id %}" method="post">
-            {% csrf_token %}
-            <div class="mb-3">
-                <label class="form-label" for="answer-text">Текст ответа</label>
-                <textarea class="form-control" id="answer-text" rows="5"
-                          maxlength="5000" placeholder="Опишите решение…" required></textarea>
-                <div class="form-text">Максимум 5000 символов. Можно использовать разметку для оформления кода.</div>
-            </div>
-            <button type="submit" class="btn btn-primary">Отправить ответ</button>
-        </form>
+        <p class="text-muted">Добавление ответов появится в следующем домашнем задании.</p>
     </section>
 </div>
 {% endblock %}

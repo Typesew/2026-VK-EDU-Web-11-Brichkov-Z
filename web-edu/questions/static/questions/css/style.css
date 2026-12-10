@@ -568,6 +568,25 @@ h1, h2, h3, h4, h5, h6 {
     color: var(--text-muted);
 }
 
+/* автор ответа: аватарка + имя */
+.answer-author {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+/* «пустое состояние» списков: пока нет ни одного вопроса/ответа */
+.empty-state {
+    background: var(--card-bg);
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+    padding: 32px 20px;
+    margin-bottom: 14px;
+    text-align: center;
+    color: var(--text-muted);
+}
+
 .correct-toggle {
     display: inline-flex;
     align-items: center;

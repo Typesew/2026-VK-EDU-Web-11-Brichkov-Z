@@ -1,0 +1,62 @@
+# AskMe — запуск приложения вместе с базой данных.
+#
+#   cp .env.example .env.docker     # и подставить свои значения
+#   docker compose up --build
+#
+# Приложение: http://127.0.0.1:8001/
+# База:       localhost:5432
+
+services:
+  # ---------------------------------------------------------------- база
+  db:
+    image: postgres:16-alpine
+    container_name: askme_db
+    # postgres сам читает POSTGRES_DB / POSTGRES_USER / POSTGRES_PASSWORD
+    # из переменных окружения
+    env_file:
+      - .env.docker
+    volumes:
+      # данные БД живут в именованном volume и не пропадают
+      # при пересоздании контейнеров
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      # без healthcheck приложение может стартовать раньше,
+      # чем PostgreSQL начнёт принимать подключения
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - askme
+
+  # ----------------------------------------------------------- приложение
+  app:
+    build: .
+    container_name: askme_app
+    env_file:
+      - .env.docker
+    ports:
+      - "8001:8001"
+    volumes:
+      # код проекта с хоста: правки в файлах сразу видны в контейнере
+      - ./web-edu:/app
+      # загруженные пользователями файлы
+      - media:/app/media
+      # собранная статика (collectstatic)
+      - static:/app/static
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - askme
+
+volumes:
+  pgdata:
+  media:
+  static:
+
+networks:
+  askme:
+    driver: bridge
