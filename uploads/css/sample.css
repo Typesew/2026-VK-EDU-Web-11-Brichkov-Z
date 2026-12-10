@@ -1,0 +1,5 @@
+/* Загрузка пользователя (uploads/css/sample.css).
+   Путь совпадает с static/css/sample.css, но location ^~ /uploads/ приоритетнее
+   regex-правила статики, поэтому nginx обязан отдать именно ЭТОТ файл. */
+body { font-family: system-ui, sans-serif; margin: 40px; background: #eef1f3; }
+code { background: #dfe3e6; padding: 2px 6px; border-radius: 4px; }

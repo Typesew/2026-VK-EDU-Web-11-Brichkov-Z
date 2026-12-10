@@ -1,0 +1,70 @@
+{% extends 'questions/layout/base.html' %}
+{% load static questions_extras %}
+
+{% block title %}{{ question.title }} — AskMe{% endblock %}
+
+{% block content %}
+<div class="col-12 col-lg-9">
+    <div class="content-heading">
+        <h1>Вопрос</h1>
+        <a href="{% url 'index' %}">Все вопросы</a>
+    </div>
+
+    {# Та же карточка, что и в списке, но в полном режиме: #}
+    {# заголовок без ссылки, текст целиком. Копипасты нет — один include. #}
+    {% include 'questions/partials/question.html' with question=question user_votes=user_votes full=True %}
+
+    <!-- Ответы -->
+    <div class="content-heading">
+        <h2><span id="answers-count">{{ question.answers_count }}</span> ответов</h2>
+    </div>
+
+    {# контейнер, в который real-time добавляет новые ответы #}
+    <div class="answers-list"
+         id="answers-list"
+         data-channel="{{ centrifugo_channel }}"
+         data-token="{{ centrifugo_token }}"
+         data-ws-url="{{ centrifugo_ws_url }}"
+         data-page="{{ page_obj.number }}">
+
+        {% for answer in answers %}
+            {% include 'questions/partials/answer.html' %}
+        {% empty %}
+            <div class="empty-state">Пока нет ни одного ответа к этому вопросу.</div>
+        {% endfor %}
+    </div>
+
+    {% include 'questions/partials/pagination.html' %}
+
+    <!-- Форма ответа -->
+    <section class="form-card" id="answer-form">
+        <h2>Ваш ответ</h2>
+
+        {% if user.is_authenticated %}
+            <form action="{% url 'answer_create' question.pk %}" method="post" novalidate>
+                {% csrf_token %}
+                {% include 'questions/partials/form_fields.html' with form=answer_form %}
+                <button type="submit" class="btn btn-primary">Отправить ответ</button>
+            </form>
+        {% else %}
+            {# ТЗ 6.3: гостю форма недоступна, есть понятная подсказка #}
+            <div class="disabled-block" title="Войдите, чтобы ответить на вопрос">
+                <textarea class="form-control" rows="5" disabled
+                          placeholder="Войдите, чтобы ответить на вопрос"></textarea>
+                <div class="form-text">
+                    <a href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}">Войдите</a>,
+                    чтобы ответить на вопрос.
+                </div>
+                <button type="button" class="btn btn-primary" disabled
+                        title="Войдите, чтобы ответить на вопрос">Отправить ответ</button>
+            </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+    {% load static %}
+    <script src="{% static 'questions/js/centrifuge.min.js' %}"></script>
+    <script src="{% static 'questions/js/realtime.js' %}"></script>
+{% endblock %}

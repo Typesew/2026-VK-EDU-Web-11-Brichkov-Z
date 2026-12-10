@@ -1,0 +1,35 @@
+{% load questions_extras %}
+{% comment %}
+Рендер полей формы: подпись, поле, ошибки под полем и подсказка.
+Используется всеми формами проекта — и в questions, и в core.
+
+Ошибки выводятся под конкретным полем, поэтому введённые значения
+остаются на месте (ТЗ 6.1).
+{% endcomment %}
+
+{% if form.non_field_errors %}
+    <div class="alert alert-danger form-alert" role="alert">
+        {% for error in form.non_field_errors %}
+            <div>{{ error }}</div>
+        {% endfor %}
+    </div>
+{% endif %}
+
+{% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
+
+{% for field in form.visible_fields %}
+    <div class="mb-3">
+        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+
+        {% if field.errors %}
+            {{ field|add_class:"form-control is-invalid" }}
+            <div class="invalid-feedback d-block">{{ field.errors|join:" " }}</div>
+        {% else %}
+            {{ field|add_class:"form-control" }}
+        {% endif %}
+
+        {% if field.help_text %}
+            <div class="form-text">{{ field.help_text }}</div>
+        {% endif %}
+    </div>
+{% endfor %}

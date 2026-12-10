@@ -1,108 +1,53 @@
-# AskMe — сервис «Вопросы и ответы»
+# AskMe — вопросы и ответы
 
-Учебный проект курса **VK Education / Web**. Сервис позволяет пользователям задавать вопросы
-и получать на них ответы, голосовать за вопросы и ответы, отмечать правильные решения.
+Учебный проект курса VK Education: клон Stack Overflow (вопросы, ответы,
+теги, лайки, пользователи).
 
-Образец для подражания — [Stack Overflow](https://stackoverflow.com).
+## ДЗ 6 — веб-серверы: gunicorn + nginx + нагрузочное тестирование
 
-## Статус
-
-- **ДЗ 1** — статическая вёрстка (этот репозиторий).
-  Сделаны страницы: `base.html`, `index.html`, `question.html`.
-- Остальные страницы (`ask.html`, `login.html`, `signup.html`, `profile.html`) —
-  в следующих домашних заданиях.
-
-## Как открыть вёрстку
-
-Проект на текущем этапе — **чистый статический HTML**, сервер или сборка не нужны.
-Достаточно браузера.
-
-### Способ 1. Просто открыть файл
-
-Открой в браузере файл:
+Проект работает в production-схеме: **nginx** впереди, Django за **gunicorn**,
+плюс простой WSGI-скрипт без Django и замеры ApacheBench.
 
 ```
-hw_1/public/index.html
+nginx  (:80)   — статика (gzip, кэш 30 дней), /uploads/, проксирование
+                 динамики в gunicorn, proxy_cache (заголовок X-Proxy-Cache)
+gunicorn (:8080) — Django, конфиг gunicorn/gunicorn.conf.py
+                   (wsgi_app = 'app.wsgi:application', workers = 2)
+gunicorn (:8081) — WSGI-демо без Django: таблицы GET/POST параметров
+                   (wsgi_demo/app.py, конфиг gunicorn/wsgi_demo.conf.py)
+db / redis / celery / celerybeat / centrifugo / maildev — инфраструктура
 ```
 
-(двойной клик по файлу в проводнике, либо `Ctrl+O` в браузере). Все стили, скрипты и
-картинки подключаются относительно — вёрстка работает и по `file://`.
+- `nginx/nginx.conf` — 44 строки: `/uploads/` приоритетнее правил статики
+  (`location ^~`), файлы по расширению из `static/`, `expires` + gzip,
+  `upstream askme_backend`, `proxy_cache` + `proxy_cache_bypass $arg_nocache`;
+- `benchmarks/` — сырые выводы `ab -n 5000 -c 20` и сводка `results.md`:
+  статика через nginx 5236.79 req/s против 1693.93 через gunicorn (в 3,1 раза
+  быстрее); `proxy_cache` ускоряет динамику в 16,5 раза (5378.48 против
+  325.65 req/s);
+- `static/sample.html` открывается браузером по адресу `http://localhost/sample.html`.
 
-### Способ 2. Локальный HTTP-сервер (рекомендуется)
-
-Ближе к реальной работе (все пути и статика резолвятся как на боевом сервере):
+## Запуск
 
 ```bash
-cd hw_1/public
-python3 -m http.server 8000
+cp .env.example .env.docker
+docker compose up -d --build
+docker compose exec app python manage.py fill_db 100
 ```
 
-Затем открой в браузере:
+| Адрес | Что это |
+|---|---|
+| http://localhost/ | сайт через nginx (проксирование в gunicorn) |
+| http://localhost/sample.html | статика из `static/` |
+| http://localhost/uploads/sample.txt | файлы из `uploads/` |
+| http://localhost:8080 | Django напрямую через gunicorn |
+| http://localhost:8081 | простой WSGI-скрипт (GET/POST параметры) |
+| http://localhost:1080 | MailDev (письма) |
+| /admin/ | админка |
 
-```
-http://localhost:8000/index.html
-```
+## Как развивался проект
 
-## Страницы / роуты
-
-| Файл         | Страница                                        | Статус |
-|--------------|-------------------------------------------------|--------|
-| `base.html`  | Общая вёрстка (layout): шапка, sidebar, footer  | ✅ готово |
-| `index.html` | Главная — листинг вопросов с пагинацией         | ✅ готово |
-| `question.html` | Страница вопроса: ответы, форма ответа, «правильный ответ» | ✅ готово |
-| `ask.html`   | Форма добавления вопроса                        | ⏳ в следующем ДЗ |
-| `login.html` | Форма авторизации                               | ⏳ в следующем ДЗ |
-| `signup.html`| Форма регистрации                               | ⏳ в следующем ДЗ |
-
-> Страницы `hot.html` (горячие вопросы) и `tag.html` (вопросы по тегу) будут добавлены
-> во втором домашнем задании.
-
-## Структура репозитория
-
-```
-web/
-├── .gitignore
-├── README.md
-└── hw_1/
-    └── public/
-        ├── base.html
-        ├── index.html
-        ├── question.html
-        ├── ask.html          # заглушка
-        ├── login.html        # заглушка
-        ├── signup.html       # заглушка
-        └── static/
-            ├── css/          # Bootstrap 5.3 (локально) + style.css
-            ├── js/           # Bootstrap JS (локально) + main.js
-            └── img/          # favicon, аватарки, иконки лайков
-```
-
-Вся статика хранится **локально в проекте** и подключается **без CDN**:
-
-- Bootstrap CSS и собственные стили — `hw_1/public/static/css/`;
-- Bootstrap JS и собственные скрипты — `hw_1/public/static/js/`;
-- изображения, аватарки, иконки — `hw_1/public/static/img/`.
-
-## Технологии
-
-- **HTML5** — разметка страниц;
-- **CSS3** — собственные стили (`style.css`);
-- **Bootstrap 5.3** — сетка и базовые компоненты (локальная копия);
-- **JavaScript (ванильный)** — голосование (3 состояния), переключение «правильного ответа».
-
-## Что реализовано в вёрстке
-
-- **Общий layout** — шапка (логотип → главная, поиск, кнопка «Задать вопрос», юзерблок),
-  центральная колонка + правая колонка (`Популярные теги`, `Лучшие пользователи`),
-  footer, прижатый к низу окна.
-- **Карточка вопроса** — аватар, заголовок-ссылка, текст, теги, число ответов, время,
-  виджет лайков (три состояния: лайк / дизлайк / ничего).
-- **Пагинация** вопросов и ответов с активной страницей.
-- **Правильный ответ** — два состояния виджета + подсветка отмеченного ответа.
-- **Адаптив** — корректная перестройка на ширинах ≈1200 / 768 / 375 px.
-- **Favicon** и осмысленные `title` на каждой странице.
-
-## Полезные ссылки
-
-- [Bootstrap 5.3 — документация](https://getbootstrap.com/docs/5.3/getting-started/introduction/)
-- [Задание ДЗ 1](https://github.com/Highoc/web-tasks/blob/master/homeworks/markdown/task-1.md)
+ДЗ1 — статическая вёрстка (`public/`); ДЗ2 — Django (роутинг, шаблоны,
+пагинация); ДЗ3 — модели, админка, PostgreSQL, `fill_db`; ДЗ4 — авторизация,
+формы, аватарки, AJAX; ДЗ5 — Redis/Celery/Centrifugo/email/поиск; ДЗ6 —
+gunicorn + nginx + бенчмарки.

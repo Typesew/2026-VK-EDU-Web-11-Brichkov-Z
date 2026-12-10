@@ -1,0 +1,2 @@
+Файл из каталога uploads.
+Отдаётся по адресу http://localhost/uploads/sample.txt
