@@ -1,0 +1,44 @@
+{% extends 'questions/layout/base.html' %}
+{% load static %}
+
+{% block title %}Настройки профиля — AskMe{% endblock %}
+
+{% block content %}
+<div class="col-12 col-lg-9">
+    <div class="content-heading">
+        <h1>Настройки профиля</h1>
+    </div>
+
+    <section class="form-card">
+        <form action="{% url 'profile' %}" method="post" enctype="multipart/form-data" novalidate>
+            {% csrf_token %}
+
+            <!-- Блок с аватаркой -->
+            <div class="profile-avatar-row">
+                <img class="avatar avatar--xl" src="{% static 'questions/img/avatar-ip.svg' %}" alt="Текущий аватар">
+                <div class="flex-grow-1">
+                    <label class="form-label" for="profile-avatar">Сменить аватар</label>
+                    <input type="file" class="form-control" id="profile-avatar" name="avatar"
+                           accept="image/*">
+                    <div class="form-text">PNG, JPG или SVG. Рекомендуемый размер — 256×256 пикселей.</div>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="profile-nick">Никнейм</label>
+                <input type="text" class="form-control" id="profile-nick" name="nickname"
+                       value="Иван Петров" minlength="3" maxlength="30" required>
+                <div class="form-text">От 3 до 30 символов: буквы, цифры, дефис и подчёркивание.</div>
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label" for="profile-email">Email</label>
+                <input type="email" class="form-control" id="profile-email" name="email"
+                       value="ivan@example.com" autocomplete="email" required>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Сохранить</button>
+        </form>
+    </section>
+</div>
+{% endblock %}

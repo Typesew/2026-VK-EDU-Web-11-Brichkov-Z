@@ -1,0 +1,47 @@
+{% comment %}
+Пагинация. Ожидает в контексте объект page_obj — его возвращает
+функция paginate() из views.py.
+
+Номер страницы передаётся GET-параметром: ?page=2
+
+page_obj.page_links — это уже готовый список вида
+[1, «…», 4, 5, 6, «…», 20], который считает views.paginate()
+через Paginator.get_elided_page_range(). В шаблоне весь page_range
+не перебираем: на большой базе это тысячи лишних итераций.
+
+Недоступные кнопки — это <span>, а не <a href="#">: ссылка
+по Tab фокусируется и нажимается Enter'ом, span — нет.
+Текущая страница помечена aria-current="page".
+{% endcomment %}
+
+{% if page_obj.paginator.num_pages > 1 %}
+<nav class="pagination" aria-label="Навигация по страницам">
+
+    <!-- Кнопка «назад» -->
+    {% if page_obj.has_previous %}
+        <a class="page-link" href="?{% if request.GET.q %}q={{ request.GET.q|urlencode }}&{% endif %}page={{ page_obj.previous_page_number }}" aria-label="Предыдущая страница">«</a>
+    {% else %}
+        <span class="page-link disabled" aria-disabled="true">«</span>
+    {% endif %}
+
+    <!-- Номера страниц: окно вокруг текущей + многоточия -->
+    {% for link in page_obj.page_links %}
+        {% if link.ellipsis %}
+            <span class="page-link disabled">…</span>
+        {% elif link.number == page_obj.number %}
+            <span class="page-link active" aria-current="page">{{ link.number }}</span>
+        {% else %}
+            <a class="page-link" href="?{% if request.GET.q %}q={{ request.GET.q|urlencode }}&{% endif %}page={{ link.number }}">{{ link.number }}</a>
+        {% endif %}
+    {% endfor %}
+
+    <!-- Кнопка «вперёд» -->
+    {% if page_obj.has_next %}
+        <a class="page-link" href="?{% if request.GET.q %}q={{ request.GET.q|urlencode }}&{% endif %}page={{ page_obj.next_page_number }}" aria-label="Следующая страница">»</a>
+    {% else %}
+        <span class="page-link disabled" aria-disabled="true">»</span>
+    {% endif %}
+
+    <span class="page-info">страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}</span>
+</nav>
+{% endif %}

@@ -1,0 +1,28 @@
+{% extends 'questions/layout/base.html' %}
+
+{% block title %}Поиск: {{ query }} — AskMe{% endblock %}
+
+{% block content %}
+<div class="col-12 col-lg-9">
+    <div class="content-heading">
+        <h1>Поиск</h1>
+        <a href="{% url 'index' %}">Все вопросы</a>
+    </div>
+
+    {% if query %}
+        <p class="search-summary">
+            По запросу «{{ query }}» найдено: {{ page_obj.paginator.count }}
+        </p>
+
+        {% for question in questions %}
+            {% include 'questions/partials/question.html' with question=question %}
+        {% empty %}
+            <div class="empty-state">Ничего не найдено по запросу «{{ query }}».</div>
+        {% endfor %}
+
+        {% include 'questions/partials/pagination.html' %}
+    {% else %}
+        <div class="empty-state">Введите поисковый запрос в строке сверху.</div>
+    {% endif %}
+</div>
+{% endblock %}

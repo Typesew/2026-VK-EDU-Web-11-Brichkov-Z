@@ -1,0 +1,39 @@
+{% load static questions_extras %}
+{% comment %}
+Карточка одного ответа. Используется и на странице вопроса, и в celery-таске,
+он же рендерит HTML для real-time рассылки через Centrifugo.
+{% endcomment %}
+<article class="answer-card{% if answer.is_correct %} is-correct{% endif %}"
+         id="answer-{{ answer.pk }}"
+         data-answer-id="{{ answer.pk }}">
+    {% include 'questions/partials/vote_widget.html' with target=answer vote=user_votes|vote_of:answer.pk vote_url_name='vote_answer' %}
+
+    <div class="answer-card__body">
+        <div class="answer-card__text">
+            <p>{{ answer.text }}</p>
+        </div>
+
+        <div class="answer-card__footer">
+            <span class="answer-author">
+                <img class="avatar avatar--xs"
+                     src="{{ answer.author.profile.avatar_url }}"
+                     alt="Аватар {{ answer.author.username }}">
+                {{ answer.author.username }} · {{ answer.created_at|timesince }} назад
+            </span>
+
+            {% if is_question_author %}
+                {# ТЗ 8.2 ДЗ4: выбор правильного ответа виден только автору вопроса #}
+                <label class="correct-toggle" title="Отметить ответ правильным">
+                    <input type="checkbox" class="correct-input"
+                           data-correct-url="{% url 'mark_correct_answer' %}"
+                           data-question-id="{{ question.pk }}"
+                           data-answer-id="{{ answer.pk }}"
+                           {% if answer.is_correct %}checked{% endif %}>
+                    <span class="correct-badge"><span class="check">✓</span> Правильный ответ</span>
+                </label>
+            {% elif answer.is_correct %}
+                <span class="correct-badge is-static"><span class="check">✓</span> Правильный ответ</span>
+            {% endif %}
+        </div>
+    </div>
+</article>
