@@ -1,0 +1,44 @@
+{% load static %}
+{% comment %}
+Карточка вопроса. Одна и та же разметка для списка и для страницы вопроса.
+
+Параметры include:
+  question — объект вопроса (обязателен);
+  full     — True на странице самого вопроса: заголовок выводится без ссылки,
+             текст показывается целиком. По умолчанию False (режим списка).
+{% endcomment %}
+<article class="q-card{% if full %} q-card--full{% endif %}">
+    <img class="avatar avatar--lg" src="{% static question.author.avatar %}" alt="Аватар {{ question.author.name }}">
+
+    <div class="q-card__body">
+        <h3 class="q-card__title">
+            {% if full %}
+                {{ question.title }}
+            {% else %}
+                <a href="{% url 'question' question.id %}">{{ question.title }}</a>
+            {% endif %}
+        </h3>
+
+        <div class="q-card__text">{{ question.text }}</div>
+
+        <div class="q-card__meta">
+            {% for tag in question.tags %}
+                <a href="{% url 'tag' tag %}" class="tag">{{ tag }}</a>
+            {% endfor %}
+            <span class="dot">·</span>
+            <span>{{ question.answers_count }} ответов</span>
+            <span class="dot">·</span>
+            <span>{{ question.created }}</span>
+        </div>
+    </div>
+
+    <div class="vote-widget" data-base="{{ question.votes }}">
+        <button type="button" class="vote-btn vote-like" aria-label="Нравится">
+            <img src="{% static 'questions/img/like.png' %}" alt="">
+        </button>
+        <span class="vote-count">{{ question.votes }}</span>
+        <button type="button" class="vote-btn vote-dislike" aria-label="Не нравится">
+            <img src="{% static 'questions/img/dislike.png' %}" alt="">
+        </button>
+    </div>
+</article>

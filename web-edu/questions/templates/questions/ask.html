@@ -1,0 +1,76 @@
+{% extends 'questions/layout/base.html' %}
+
+{% block title %}Задать вопрос — AskMe{% endblock %}
+
+{% block content %}
+<div class="col-12 col-lg-9">
+    <div class="content-heading">
+        <h1>Задать вопрос</h1>
+    </div>
+
+    <section class="form-card">
+        {% if has_errors %}
+            <!-- Общая ошибка формы -->
+            <div class="alert alert-danger form-alert" role="alert">
+                Не удалось опубликовать вопрос. Исправьте поля, отмеченные ниже.
+            </div>
+        {% endif %}
+
+        <form action="{% url 'ask' %}" method="post" novalidate>
+            {% csrf_token %}
+
+            <div class="mb-3">
+                <label class="form-label" for="ask-title">Заголовок</label>
+                <input type="text" class="form-control{% if errors.title %} is-invalid{% endif %}"
+                       id="ask-title" name="title" value="{{ form.title }}"
+                       maxlength="200" required
+                       placeholder="Кратко опишите суть вопроса"
+                       {% if errors.title %}aria-invalid="true" aria-describedby="ask-title-error"{% endif %}>
+                {% if errors.title %}
+                    <!-- Ошибка поля -->
+                    <div class="invalid-feedback" id="ask-title-error">{{ errors.title|join:' ' }}</div>
+                {% else %}
+                    <div class="form-text">
+                        Максимум 200 символов. Заголовок должен кратко и ясно отражать суть вопроса.
+                    </div>
+                {% endif %}
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="ask-text">Текст вопроса</label>
+                <textarea class="form-control{% if errors.text %} is-invalid{% endif %}"
+                          id="ask-text" name="text" rows="10"
+                          maxlength="10000" required
+                          placeholder="Опишите проблему подробно: что делали, что ожидали, что получили…"
+                          {% if errors.text %}aria-invalid="true" aria-describedby="ask-text-error"{% endif %}>{{ form.text }}</textarea>
+                {% if errors.text %}
+                    <div class="invalid-feedback" id="ask-text-error">{{ errors.text|join:' ' }}</div>
+                {% else %}
+                    <div class="form-text">
+                        Максимум 10 000 символов. Можно использовать разметку для оформления кода и списков.
+                    </div>
+                {% endif %}
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label" for="ask-tags">Теги</label>
+                <input type="text" class="form-control{% if errors.tags %} is-invalid{% endif %}"
+                       id="ask-tags" name="tags" value="{{ form.tags }}"
+                       maxlength="96"
+                       placeholder="Например: django, python, шаблоны"
+                       {% if errors.tags %}aria-invalid="true" aria-describedby="ask-tags-error"{% endif %}>
+                {% if errors.tags %}
+                    <div class="invalid-feedback" id="ask-tags-error">{{ errors.tags|join:' ' }}</div>
+                {% else %}
+                    <div class="form-text">
+                        Не более 3 тегов через запятую, каждый до 30 символов.
+                        Разрешены буквы, цифры и символы + # . - _
+                    </div>
+                {% endif %}
+            </div>
+
+            <button type="submit" class="btn btn-primary">Опубликовать вопрос</button>
+        </form>
+    </section>
+</div>
+{% endblock %}

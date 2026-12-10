@@ -1,0 +1,69 @@
+{% extends 'questions/layout/base.html' %}
+{% load static %}
+
+{% block title %}{{ question.title }} — AskMe{% endblock %}
+
+{% block content %}
+<div class="col-12 col-lg-9">
+    <div class="content-heading">
+        <h1>Вопрос</h1>
+        <a href="{% url 'index' %}">Все вопросы</a>
+    </div>
+
+    {# Та же карточка, что и в списке, но в полном режиме: #}
+    {# заголовок без ссылки, текст целиком. Копипасты нет — один include. #}
+    {% include 'questions/partials/question.html' with question=question full=True %}
+
+    <!-- Ответы -->
+    <div class="content-heading">
+        <h2>{{ answers_total }} ответов</h2>
+    </div>
+
+    {% for answer in answers %}
+        <article class="answer-card{% if answer.is_correct %} is-correct{% endif %}" data-group="q{{ question.id }}">
+            <div class="vote-widget" data-base="{{ answer.votes }}">
+                <button type="button" class="vote-btn vote-like" aria-label="Нравится">
+                    <img src="{% static 'questions/img/like.png' %}" alt="">
+                </button>
+                <span class="vote-count">{{ answer.votes }}</span>
+                <button type="button" class="vote-btn vote-dislike" aria-label="Не нравится">
+                    <img src="{% static 'questions/img/dislike.png' %}" alt="">
+                </button>
+            </div>
+
+            <div class="answer-card__body">
+                <div class="answer-card__text">
+                    <p>{{ answer.text }}</p>
+                </div>
+
+                <div class="answer-card__footer">
+                    <span>{{ answer.author.name }} · {{ answer.created }}</span>
+                    <label class="correct-toggle">
+                        <input type="checkbox" class="correct-input" {% if answer.is_correct %}checked{% endif %}>
+                        <span class="correct-badge"><span class="check">✓</span> Правильный ответ</span>
+                    </label>
+                </div>
+            </div>
+        </article>
+    {% empty %}
+        <p>Пока нет ни одного ответа к этому вопросу.</p>
+    {% endfor %}
+
+    {% include 'questions/partials/pagination.html' %}
+
+    <!-- Форма ответа -->
+    <section class="form-card">
+        <h2>Ваш ответ</h2>
+        <form action="{% url 'question' question.id %}" method="post">
+            {% csrf_token %}
+            <div class="mb-3">
+                <label class="form-label" for="answer-text">Текст ответа</label>
+                <textarea class="form-control" id="answer-text" rows="5"
+                          maxlength="5000" placeholder="Опишите решение…" required></textarea>
+                <div class="form-text">Максимум 5000 символов. Можно использовать разметку для оформления кода.</div>
+            </div>
+            <button type="submit" class="btn btn-primary">Отправить ответ</button>
+        </form>
+    </section>
+</div>
+{% endblock %}
